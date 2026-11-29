@@ -48,7 +48,7 @@ const schema = z.object({
   LLM_BASE_URL: httpsUrl,
   XAI_MODEL: optionalText, // legacy name, only honoured for the xAI provider
   XAI_BASE_URL: httpsUrl, // legacy name, only honoured for the xAI provider
-  GEOCODER_USER_AGENT: z.string().trim().min(5).max(200).default('urban-air-assistant/1.0 (self-hosted)'),
+  GEOCODER_USER_AGENT: z.string().trim().min(5).max(200).default('urban-air-assistant/1.1 (self-hosted)'),
   LLM_TIMEOUT_MS: z.coerce.number().int().min(1000).max(60000).default(30000),
   TRUST_PROXY: z.coerce.number().int().min(0).max(5).default(0),
 });

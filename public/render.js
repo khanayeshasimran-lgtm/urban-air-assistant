@@ -1,10 +1,7 @@
 // Pure rendering: take data, fill DOM nodes. No network, no global state, so it is easy to test.
-import { CATEGORIES, PM_PER_CIGARETTE } from '/shared/exposure.js';
+import { PM_PER_CIGARETTE } from '/shared/exposure.js';
 import { LANGUAGES } from '/shared/languages.js';
 import { el } from '/dom.js';
-
-/** One colour per AQI category, same order as CATEGORIES. Never the only signal: the name is always shown too. */
-const CAT_COLORS = ['#3aa655', '#e5c100', '#f08a24', '#d93f3f', '#8a3d9e', '#6b1e2e'];
 
 /**
  * Strongest tint of the smog haze behind the page (at AQI 500). Kept low enough that secondary text
@@ -76,9 +73,8 @@ export function renderCigarettes(value) {
 /** Today's category, the cigarette-equivalent headline and the three comparison bars. */
 export function renderSummary(root, profile, a) {
   root.replaceChildren();
-  const catIndex = CATEGORIES.findIndex((c) => profile.aqi <= c.max);
   const cat = el('span', a.category.name, 'cat');
-  cat.style.borderColor = CAT_COLORS[catIndex];
+  cat.style.borderColor = a.category.color; // the name is always shown too, so colour is never the only signal
   const ambientCig = a.baseline.ambient / PM_PER_CIGARETTE;
   root.append(cat, el('p', `${ambientCig.toFixed(1)} cigarettes`, 'big'), renderCigarettes(ambientCig));
   root.append(
@@ -111,8 +107,9 @@ export function renderActions(root, a) {
     const d = el('div', undefined, 'act');
     const pct = Math.round(act.savingPct);
     const save = el('span', undefined, 'save');
-    save.append(el('span', `−${pct}%`), el('span', `, reduces your exposure by about ${pct} percent`, 'visually-hidden'));
-    save.firstChild.setAttribute('aria-hidden', 'true');
+    const shown = el('span', `−${pct}%`);
+    shown.setAttribute('aria-hidden', 'true');
+    save.append(shown, el('span', `, reduces your exposure by about ${pct} percent`, 'visually-hidden'));
     const meter = el('span', undefined, 'meter');
     meter.setAttribute('aria-hidden', 'true');
     const meterFill = el('span');

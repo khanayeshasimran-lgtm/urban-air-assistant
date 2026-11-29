@@ -145,7 +145,7 @@ Two ways to get today's air quality, so nobody is stuck: **Use my location** (op
 | `LLM_PROVIDER`                                    | detected                                | `gemini`, `groq` or `xai`, to override detection             |
 | `LLM_MODEL`                                       | provider default                        | Model name                                                   |
 | `LLM_BASE_URL`                                    | provider default                        | API endpoint (https only)                                    |
-| `LLM_TIMEOUT_MS`                                  | `20000`                                 | Model call timeout                                           |
+| `LLM_TIMEOUT_MS`                                  | `30000`                                 | Model call timeout                                           |
 | `GEOCODER_USER_AGENT`                             | `urban-air-assistant/1.1 (self-hosted)` | Identifies your deployment to Nominatim; add a contact email |
 | `HOST` / `PORT`                                   | `127.0.0.1` / `3000`                    | Bind address                                                 |
 | `TRUST_PROXY`                                     | `0`                                     | Set to `1` behind one reverse proxy                          |

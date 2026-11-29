@@ -2,6 +2,7 @@
 // app.js calls init() once the page is ready, and tests call it against a fresh jsdom page.
 // Rendering lives in render.js, network calls in api.js, location handling in location.js.
 import { analyse } from '/shared/exposure.js';
+import { formatHour as hh } from '/shared/forecast.js';
 import { initLocation } from '/location.js';
 import { $, el } from '/dom.js';
 import { post, getStatus } from '/api.js';
@@ -110,8 +111,6 @@ async function askQuestion() {
     btn.disabled = false;
   }
 }
-
-const hh = (h) => `${String(h % 24).padStart(2, '0')}:00`;
 
 function applyAir(d) {
   $('aqi').value = String(d.aqi);

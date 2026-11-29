@@ -36,7 +36,7 @@ export const describeError = (err) => (err?.status ? `${err.name} ${err.status}`
 export function createLlm({
   apiKey,
   model,
-  timeoutMs = 20000,
+  timeoutMs = 30000,
   baseUrl = 'https://api.x.ai/v1',
   label = 'AI',
   temperature, // optional: left out of the request when undefined, so the provider's own default applies

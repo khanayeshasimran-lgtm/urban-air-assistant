@@ -47,20 +47,48 @@ const searchSchema = z.object({
     .optional(),
 });
 
+const MAX_LABEL_CHARS = 60;
+
 const round2 = (n) => Math.round(n * 100) / 100;
 const clampAqi = (n) => Math.min(500, Math.max(0, Math.round(n)));
 const str = (v) => (typeof v === 'string' ? v : '');
 
+/**
+ * Joins name parts into a short place label. Uses the `shorter` parts when the full label is too long, and
+ * returns '' for anything that would not pass our own input rules.
+ */
+function toLabel(parts, shorter) {
+  let label = parts.filter(Boolean).join(', ');
+  if (label.length > MAX_LABEL_CHARS) label = shorter.filter(Boolean).join(', ');
+  label = label.slice(0, MAX_LABEL_CHARS).trim();
+  return PLACE.test(label) ? label : '';
+}
+
+/** In-memory cache whose entries expire after `ttlMs` and whose size is bounded (oldest entry goes first). */
+function createTtlCache({ ttlMs, maxEntries, now }) {
+  const entries = new Map();
+  return {
+    get(key) {
+      const hit = entries.get(key);
+      return hit && now() - hit.at < ttlMs ? hit.data : undefined;
+    },
+    set(key, data) {
+      entries.set(key, { at: now(), data });
+      if (entries.size > maxEntries) entries.delete(entries.keys().next().value);
+    },
+  };
+}
+
 export function createAirService({
   fetchImpl = fetch,
-  userAgent = 'urban-air-assistant/1.0',
+  userAgent = 'urban-air-assistant/1.1',
   timeoutMs = 6000,
   ttlMs = 10 * 60_000,
   maxEntries = 500,
   now = Date.now,
 } = {}) {
-  const cache = new Map();
-  const searches = new Map();
+  const cache = createTtlCache({ ttlMs, maxEntries, now });
+  const searches = createTtlCache({ ttlMs: SEARCH_TTL_MS, maxEntries, now });
   const inflight = new Map(); // identical concurrent lookups share one upstream call
 
   async function getJson(url, headers = {}) {
@@ -98,10 +126,7 @@ export function createAirService({
       url.searchParams.set('accept-language', 'en');
       const a = (await getJson(url, { 'User-Agent': userAgent }))?.address ?? {};
       const locality = str(a.city) || str(a.town) || str(a.village) || str(a.suburb) || str(a.county) || str(a.state_district);
-      let label = [locality, str(a.state)].filter(Boolean).join(', ');
-      if (label.length > 60) label = locality;
-      label = label.slice(0, 60).trim();
-      return PLACE.test(label) ? label : ''; // drop anything that would not pass our own input rules
+      return toLabel([locality, str(a.state)], [locality]);
     } catch {
       return ''; // a missing place name is never fatal
     }
@@ -110,8 +135,8 @@ export function createAirService({
   /** Forward geocoding for people who cannot or would rather not share their GPS position. */
   async function searchPlaces({ q }) {
     const key = q.toLowerCase();
-    const hit = searches.get(key);
-    if (hit && now() - hit.at < SEARCH_TTL_MS) return hit.data;
+    const cached = searches.get(key);
+    if (cached) return cached;
     const url = new URL(SEARCH_URL);
     url.searchParams.set('name', q);
     url.searchParams.set('count', '5');
@@ -127,16 +152,12 @@ export function createAirService({
     if (!parsed.success) throw new AirError('Unexpected place search response');
     const results = [];
     for (const r of parsed.data.results ?? []) {
-      let label = [r.name, r.admin1, r.country].filter(Boolean).join(', ');
-      if (label.length > 60) label = [r.name, r.admin1].filter(Boolean).join(', ');
-      label = label.slice(0, 60).trim();
-      if (!PLACE.test(label) || label === '') continue; // drop anything that would not pass our own input rules
-      if (results.some((x) => x.label === label)) continue;
+      const label = toLabel([r.name, r.admin1, r.country], [r.name, r.admin1]);
+      if (!label || results.some((x) => x.label === label)) continue;
       results.push({ label, lat: round2(r.latitude), lon: round2(r.longitude) });
     }
     const data = { results };
-    searches.set(key, { at: now(), data });
-    if (searches.size > maxEntries) searches.delete(searches.keys().next().value);
+    searches.set(key, data);
     return data;
   }
 
@@ -144,8 +165,8 @@ export function createAirService({
     const la = round2(lat);
     const lo = round2(lon);
     const key = `${la},${lo}`;
-    const hit = cache.get(key);
-    if (hit && now() - hit.at < ttlMs) return hit.data;
+    const cached = cache.get(key);
+    if (cached) return cached;
     if (inflight.has(key)) return inflight.get(key);
     const pending = load(la, lo, key).finally(() => inflight.delete(key));
     inflight.set(key, pending);
@@ -186,8 +207,7 @@ export function createAirService({
       updated: valid ? air.current.time : '',
       source: 'Open-Meteo (CAMS model)',
     };
-    cache.set(key, { at: now(), data });
-    if (cache.size > maxEntries) cache.delete(cache.keys().next().value);
+    cache.set(key, data);
     return data;
   }
 

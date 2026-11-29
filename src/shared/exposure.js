@@ -7,18 +7,39 @@
 /** Rule of thumb (Berkeley Earth): a day at 22 µg/m³ of PM2.5 is about one cigarette. */
 export const PM_PER_CIGARETTE = 22;
 
-/** US AQI categories. `max` is the inclusive upper AQI bound. */
+/** US AQI categories. `max` is the inclusive upper AQI bound; `color` is the badge colour (never the only signal). */
 export const CATEGORIES = Object.freeze([
-  { max: 50, name: 'Good', advice: 'Air is clean today. Enjoy time outside and let fresh air in.' },
-  { max: 100, name: 'Moderate', advice: 'Fine for most people. Unusually sensitive people should go easy on long, hard effort outdoors.' },
+  { max: 50, name: 'Good', color: '#3aa655', advice: 'Air is clean today. Enjoy time outside and let fresh air in.' },
+  {
+    max: 100,
+    name: 'Moderate',
+    color: '#e5c100',
+    advice: 'Fine for most people. Unusually sensitive people should go easy on long, hard effort outdoors.',
+  },
   {
     max: 150,
     name: 'Unhealthy for sensitive groups',
+    color: '#f08a24',
     advice: 'Children, older adults and anyone with heart or lung conditions should cut time outdoors.',
   },
-  { max: 200, name: 'Unhealthy', advice: 'Everyone can feel it. Limit hard exercise outside and keep one clean-air room at home.' },
-  { max: 300, name: 'Very unhealthy', advice: 'Stay in as much as you can, wear an N95 if you must go out, and filter the air at home.' },
-  { max: 500, name: 'Hazardous', advice: 'Emergency conditions. Avoid going out, seal the home as well as you can and filter the air.' },
+  {
+    max: 200,
+    name: 'Unhealthy',
+    color: '#d93f3f',
+    advice: 'Everyone can feel it. Limit hard exercise outside and keep one clean-air room at home.',
+  },
+  {
+    max: 300,
+    name: 'Very unhealthy',
+    color: '#8a3d9e',
+    advice: 'Stay in as much as you can, wear an N95 if you must go out, and filter the air at home.',
+  },
+  {
+    max: 500,
+    name: 'Hazardous',
+    color: '#6b1e2e',
+    advice: 'Emergency conditions. Avoid going out, seal the home as well as you can and filter the air.',
+  },
 ]);
 
 // US EPA PM2.5 breakpoints (2024 revision): [aqiLow, aqiHigh, pmLow, pmHigh].

@@ -1,7 +1,8 @@
+import { formatHour as hh } from './shared/forecast.js';
+
 // Deterministic guidance used when no API key is set, or the model fails or returns invalid output.
 // Keeps the product useful offline and makes the AI path non-critical.
 
-const hh = (h) => `${String(h % 24).padStart(2, '0')}:00`;
 const dayWord = (w) => (w?.day === 'tomorrow' ? ' tomorrow' : '');
 
 export function fallbackNarrative(profile, analysis) {
