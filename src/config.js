@@ -12,6 +12,7 @@ const schema = z.object({
     .url()
     .refine((u) => u.startsWith('https://'), 'must use https')
     .default('https://api.x.ai/v1'),
+  GEOCODER_USER_AGENT: z.string().trim().min(5).max(200).default('urban-air-assistant/1.0 (self-hosted)'),
   LLM_TIMEOUT_MS: z.coerce.number().int().min(1000).max(60000).default(20000),
   TRUST_PROXY: z.coerce.number().int().min(0).max(5).default(0),
 });
@@ -30,6 +31,7 @@ export function loadConfig(env = process.env) {
     apiKey: c.XAI_API_KEY || undefined,
     model: c.XAI_MODEL,
     baseUrl: c.XAI_BASE_URL,
+    geocoderUserAgent: c.GEOCODER_USER_AGENT,
     llmTimeoutMs: c.LLM_TIMEOUT_MS,
     trustProxy: c.TRUST_PROXY,
   };

@@ -4,6 +4,7 @@ import { rateLimit } from 'express-rate-limit';
 import { fileURLToPath } from 'node:url';
 import { profileSchema, askSchema } from './schema.js';
 import { createPlan, answerQuestion } from './service.js';
+import { coordsSchema } from './air.js';
 
 const publicDir = fileURLToPath(new URL('../public/', import.meta.url));
 const sharedDir = fileURLToPath(new URL('./shared/', import.meta.url));
@@ -17,7 +18,10 @@ const limiter = (limit) =>
     message: { error: 'Too many requests. Please wait a minute and try again.' },
   });
 
-export function createApp({ llm = null, isProd = false, trustProxy = 0, limits = {}, log = () => {} } = {}) {
+const invalid = (res, error) =>
+  res.status(400).json({ error: 'Invalid input', details: error.issues.map((i) => `${i.path.join('.') || 'body'}: ${i.message}`) });
+
+export function createApp({ llm = null, air = null, isProd = false, trustProxy = 0, limits = {}, log = () => {} } = {}) {
   const app = express();
   app.disable('x-powered-by');
   app.set('trust proxy', trustProxy);
@@ -47,12 +51,26 @@ export function createApp({ llm = null, isProd = false, trustProxy = 0, limits =
     }),
   );
   app.use((_req, res, next) => {
-    res.setHeader('Permissions-Policy', 'geolocation=(), camera=(), microphone=(), payment=()');
+    res.setHeader('Permissions-Policy', 'geolocation=(self), camera=(), microphone=(), payment=()');
     next();
   });
   app.use(limiter(limits.general ?? 120));
 
   app.get('/healthz', (_req, res) => res.json({ status: 'ok' }));
+
+  // Location lookup: coordinates are validated, rounded, never logged and never stored.
+  app.get('/api/air', limiter(limits.air ?? 30), async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    if (!air) return res.status(503).json({ error: 'Location lookup is not enabled' });
+    const parsed = coordsSchema.safeParse(req.query);
+    if (!parsed.success) return invalid(res, parsed.error);
+    try {
+      res.json(await air(parsed.data));
+    } catch (err) {
+      log(`air: lookup failed (${err?.name ?? 'error'})`);
+      res.status(502).json({ error: 'Air quality data is unavailable right now. Enter today\u2019s AQI yourself.' });
+    }
+  });
 
   const api = express.Router();
   api.use(limiter(limits.api ?? 10));
@@ -61,9 +79,6 @@ export function createApp({ llm = null, isProd = false, trustProxy = 0, limits =
     res.setHeader('Cache-Control', 'no-store');
     next();
   });
-
-  const invalid = (res, error) =>
-    res.status(400).json({ error: 'Invalid input', details: error.issues.map((i) => `${i.path.join('.') || 'body'}: ${i.message}`) });
 
   api.post('/plan', async (req, res) => {
     const parsed = profileSchema.safeParse(req.body ?? {});

@@ -16,7 +16,8 @@ const post = (url, path, body, headers = { 'Content-Type': 'application/json' })
 
 const validNarrative = () => JSON.stringify(fallbackNarrative(profile, analyse(profile)));
 
-let plain, ai, broken, calls;
+const airData = { place: 'Delhi', aqi: 280, pm25: 130, hourly: [], airWindow: { bestStart: 14, bestEnd: 16, bestAqi: 165, worstStart: 7, worstEnd: 9, worstAqi: 345 }, updated: '2026-11-29T14:00', source: 'Open-Meteo (CAMS model)' };
+let plain, ai, broken, calls, withAir;
 before(async () => {
   calls = [];
   plain = await start({ limits: { api: 1000, general: 1000 } });
@@ -24,9 +25,10 @@ before(async () => {
     limits: { api: 1000, general: 1000 },
     llm: { complete: async (req) => (calls.push(req), req.maxTokens > 600 ? validNarrative() : 'Keep the kids indoors today.') },
   });
+  withAir = await start({ limits: { api: 1000, general: 1000, air: 1000 }, air: async ({ lat, lon }) => (lat === 0 ? Promise.reject(new Error('upstream secret')) : { ...airData, echo: [lat, lon] }) });
   broken = await start({ limits: { api: 1000, general: 1000 }, llm: { complete: async () => 'not json <script>alert(1)</script>' } });
 });
-after(() => [plain, ai, broken].forEach((s) => s.server.close()));
+after(() => [plain, ai, broken, withAir].forEach((s) => s.server.close()));
 
 test('health check', async () => {
   const r = await fetch(plain.url + '/healthz');
@@ -45,7 +47,8 @@ test('serves the app with strict security headers', async () => {
   assert.equal(r.headers.get('x-content-type-options'), 'nosniff');
   assert.equal(r.headers.get('referrer-policy'), 'no-referrer');
   assert.equal(r.headers.get('x-powered-by'), null);
-  assert.match(r.headers.get('permissions-policy'), /geolocation=\(\)/);
+  assert.match(r.headers.get('permissions-policy'), /geolocation=\(self\)/);
+  assert.match(r.headers.get('permissions-policy'), /camera=\(\)/);
 });
 
 test('the HTML contains no inline scripts, styles or handlers (CSP-safe)', async () => {
@@ -143,4 +146,49 @@ test('rate limiting kicks in on the API', async () => {
   limited.server.close();
   assert.deepEqual(codes.slice(0, 3), [200, 200, 200]);
   assert.equal(codes[4], 429);
+});
+
+test('/api/air returns data for valid coordinates and is never cached', async () => {
+  const r = await fetch(withAir.url + '/api/air?lat=28.61&lon=77.21');
+  assert.equal(r.status, 200);
+  assert.equal(r.headers.get('cache-control'), 'no-store');
+  const j = await r.json();
+  assert.equal(j.place, 'Delhi');
+  assert.deepEqual(j.echo, [28.61, 77.21]);
+});
+
+test('/api/air rejects bad, missing, extra and repeated parameters', async () => {
+  for (const q of ['', '?lat=28.6', '?lat=abc&lon=1', '?lat=95&lon=1', '?lat=1&lon=1&x=1', '?lat=1&lat=2&lon=1']) {
+    assert.equal((await fetch(withAir.url + '/api/air' + q)).status, 400, q);
+  }
+});
+
+test('/api/air hides upstream errors behind a generic 502', async () => {
+  const r = await fetch(withAir.url + '/api/air?lat=0&lon=1');
+  assert.equal(r.status, 502);
+  assert.doesNotMatch(await r.text(), /secret/);
+});
+
+test('/api/air is disabled cleanly when no provider is configured', async () => {
+  assert.equal((await fetch(plain.url + '/api/air?lat=1&lon=1')).status, 503);
+});
+
+test('/api/air has its own rate limit', async () => {
+  const limited = await start({ limits: { air: 2, api: 1000, general: 1000 }, air: async () => airData });
+  const codes = [];
+  for (let i = 0; i < 4; i++) codes.push((await fetch(limited.url + '/api/air?lat=1&lon=1')).status);
+  limited.server.close();
+  assert.deepEqual(codes, [200, 200, 429, 429]);
+});
+
+test('plan accepts the location window and passes it to the model', async () => {
+  calls.length = 0;
+  const j = await (await post(ai.url, '/api/plan', { ...profile, airWindow: airData.airWindow })).json();
+  assert.equal(j.source, 'ai');
+  assert.match(calls[0].user, /"airWindow"/);
+});
+
+test('fallback plan uses the cleanest window when known', async () => {
+  const j = await (await post(plain.url, '/api/plan', { ...profile, airWindow: airData.airWindow })).json();
+  assert.match(JSON.stringify(j.narrative.daily), /14:00 and 16:00/);
 });

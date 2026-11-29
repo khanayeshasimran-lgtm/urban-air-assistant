@@ -28,7 +28,7 @@ export function buildPlanPrompt(profile, analysis) {
     user: `<household_data>${householdData(profile, analysis)}</household_data>
 Write a plan for this household. Reply with ONLY a JSON object, no markdown, in exactly this shape:
 {"summary":"2 sentences on what today means for this household","daily":[{"when":"time of day","action":"what to do","impact":"its direct effect"}],"indoor":["low-cost indoor air hack with its effect"],"swaps":["sustainable alternative that also cuts emissions, with the benefit"],"community":["action neighbours, schools or resident groups can take together"]}
-Give 5 daily items from morning to night, 4 indoor, 3 swaps, 2 community. Tailor to the city's habits where you know them, and to any children, older adults or health needs. Keep every string under 220 characters.`,
+Give 5 daily items from morning to night, 4 indoor, 3 swaps, 2 community. Tailor to the city's habits where you know them, and to any children, older adults or health needs. Keep every string under 220 characters. If profile.airWindow is present it holds today's cleanest and worst hours for this exact location: schedule outdoor time in the cleanest window, name the worst window as the time to stay in, and use the city name.`,
     maxTokens: 1500,
   };
 }

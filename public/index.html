@@ -21,6 +21,13 @@
   <form id="profile" class="panel" aria-labelledby="form-title" novalidate>
     <h2 id="form-title">Your household</h2>
 
+    <div class="field loc">
+      <button type="button" id="locate-btn">Use my location</button>
+      <label class="check"><input type="checkbox" id="follow"> Keep updating as I move</label>
+      <p class="help" id="loc-status" role="status" aria-live="polite">Finds today’s air quality where you are. Your location is rounded to about 1 km, used only for this lookup, and never stored.</p>
+      <p class="help info" id="air-info"></p>
+    </div>
+
     <div class="field">
       <div class="row"><label for="aqi">Today’s AQI (US scale)</label><output id="aqi-out" for="aqi">250</output></div>
       <input type="range" id="aqi" name="aqi" min="0" max="500" step="1" value="250" aria-describedby="aqi-help">
@@ -117,6 +124,7 @@
 
 <footer class="wrap">
   <p>Estimates come from a simple exposure model (outdoor air, time outside, indoor leakage, cooking smoke) and the rule of thumb that 22 µg/m³ of PM2.5 over a day is about one cigarette. They show direction and relative size, not a measurement. This is general guidance, not medical advice. For chest pain, wheezing or breathlessness, see a doctor. Nothing you enter is stored.</p>
+  <p>Live air quality: Open-Meteo (CAMS model data, CC BY 4.0). Place names: © OpenStreetMap contributors. Values are modelled estimates for roughly 10 km cells, so they can differ from a street-level monitor; adjust the slider if your local app disagrees.</p>
 </footer>
 </body>
 </html>

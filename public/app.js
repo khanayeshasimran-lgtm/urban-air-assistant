@@ -1,8 +1,10 @@
 import { analyse, CATEGORIES } from '/shared/exposure.js';
+import { initLocation } from '/location.js';
 
 const $ = (id) => document.getElementById(id);
 const CAT_COLORS = ['#3aa655', '#e5c100', '#f08a24', '#d93f3f', '#8a3d9e', '#6b1e2e'];
 const REQUEST_TIMEOUT_MS = 25_000;
+let airWindow = null; // today's cleanest and worst hours, set by the location lookup
 
 // Build DOM with textContent only: model output is never interpreted as HTML.
 function el(tag, text, className) {
@@ -27,6 +29,7 @@ function readProfile() {
     elderly: $('elderly').checked,
     respiratory: $('respiratory').checked,
     pregnant: $('pregnant').checked,
+    ...(airWindow ? { airWindow } : {}),
   };
 }
 
@@ -158,8 +161,24 @@ async function askQuestion() {
   }
 }
 
+const hh = (h) => `${String(h % 24).padStart(2, '0')}:00`;
+
+function applyAir(d) {
+  $('aqi').value = String(d.aqi);
+  if (d.place) $('city').value = d.place;
+  airWindow = d.airWindow ?? null;
+  const parts = [`Right now near ${d.place || 'you'}: AQI ${d.aqi}${d.updated ? ` (as of ${d.updated.slice(11)})` : ''}.`];
+  if (airWindow) {
+    parts.push(`Cleanest time to go out: ${hh(airWindow.bestStart)} to ${hh(airWindow.bestEnd)} (about AQI ${airWindow.bestAqi}). Worst: ${hh(airWindow.worstStart)} to ${hh(airWindow.worstEnd)} (about AQI ${airWindow.worstAqi}).`);
+  }
+  parts.push('Modelled estimate from Open-Meteo.');
+  $('air-info').textContent = parts.join(' ');
+  update();
+}
+
 $('profile').addEventListener('input', update);
 $('profile').addEventListener('submit', (e) => e.preventDefault());
 $('plan-btn').addEventListener('click', writePlan);
 $('ask-btn').addEventListener('click', askQuestion);
+initLocation({ button: $('locate-btn'), follow: $('follow'), status: $('loc-status'), onAir: applyAir });
 update();

@@ -1,7 +1,13 @@
 import { z } from 'zod';
 
 // Letters (any script), spaces and a few punctuation marks only: no markup or control characters.
-const PLACE = /^[\p{L}\p{M}0-9 .,'\u2019-]*$/u;
+export const PLACE = /^[\p{L}\p{M}0-9 .,'\u2019-]*$/u;
+
+const hour = z.number().int().min(0).max(24);
+const aqiNum = z.number().int().min(0).max(500);
+
+// Optional: cleanest and worst windows of today, filled in by the location lookup.
+const airWindowSchema = z.strictObject({ bestStart: hour, bestEnd: hour, bestAqi: aqiNum, worstStart: hour, worstEnd: hour, worstAqi: aqiNum });
 
 export const profileSchema = z.strictObject({
   city: z.string().trim().max(60).regex(PLACE, 'City contains unsupported characters').default(''),
@@ -17,6 +23,7 @@ export const profileSchema = z.strictObject({
   elderly: z.boolean().default(false),
   respiratory: z.boolean().default(false),
   pregnant: z.boolean().default(false),
+  airWindow: airWindowSchema.optional(),
 });
 
 export const askSchema = z.strictObject({

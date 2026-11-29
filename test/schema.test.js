@@ -9,6 +9,14 @@ test('accepts a valid profile and applies defaults', () => {
   assert.equal(p.kids, false);
 });
 
+test('accepts a valid airWindow and rejects malformed ones', () => {
+  const w = { bestStart: 14, bestEnd: 16, bestAqi: 165, worstStart: 7, worstEnd: 9, worstAqi: 345 };
+  assert.ok(profileSchema.safeParse({ ...ok, airWindow: w }).success);
+  assert.equal(profileSchema.safeParse({ ...ok, airWindow: { ...w, bestStart: 30 } }).success, false);
+  assert.equal(profileSchema.safeParse({ ...ok, airWindow: { ...w, extra: 1 } }).success, false);
+  assert.equal(profileSchema.safeParse({ ...ok, airWindow: 'x' }).success, false);
+});
+
 test('accepts non-Latin city names', () => {
   assert.ok(profileSchema.safeParse({ ...ok, city: 'दिल्ली' }).success);
   assert.ok(profileSchema.safeParse({ ...ok, city: "Xi'an" }).success);
