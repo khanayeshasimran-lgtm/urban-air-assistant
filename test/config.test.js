@@ -76,7 +76,7 @@ test('GROQ_API_KEY selects Groq even without the gsk_ prefix, with the current m
 
 test('reasoning options are not sent to models that do not take them', () => {
   assert.deepEqual(loadConfig({ GROQ_API_KEY: 'abc', LLM_MODEL: 'llama-3.1-8b-instant' }).extraBody, {});
-  assert.deepEqual(loadConfig({ GEMINI_API_KEY: 'abc' }).extraBody, {});
+  assert.deepEqual(loadConfig({ GEMINI_API_KEY: 'abc', LLM_MODEL: 'gemini-2.5-flash' }).extraBody, {});
   assert.deepEqual(loadConfig({ XAI_API_KEY: 'xai-1' }).extraBody, {});
 });
 
@@ -93,4 +93,13 @@ test('when several keys are present, the generic one wins, then Gemini, Groq and
 test('blank values in .env count as unset', () => {
   const c = loadConfig({ GEMINI_API_KEY: '', GROQ_API_KEY: '  ', XAI_API_KEY: '' });
   assert.equal(c.apiKey, undefined);
+});
+
+test('Gemini 3 models are asked for light thinking so plans arrive quickly', () => {
+  assert.deepEqual(loadConfig({ GEMINI_API_KEY: 'abc' }).extraBody, { reasoning_effort: 'low' });
+  assert.deepEqual(loadConfig({ GEMINI_API_KEY: 'abc', LLM_MODEL: 'gemini-3.5-flash-lite' }).extraBody, { reasoning_effort: 'low' });
+});
+
+test('the default model timeout is generous enough for a thinking model', () => {
+  assert.equal(loadConfig({}).llmTimeoutMs, 30000);
 });

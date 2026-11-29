@@ -117,3 +117,18 @@ test('model listing can fail too, and the output stays useful', async () => {
 test('every common status has advice, and output never contains the key', () => {
   for (const s of [400, 401, 403, 404, 429, 500]) assert.ok(adviceFor(s).length > 20);
 });
+
+test('a timeout is explained with the two ways to fix it, without a misleading second call', async () => {
+  let calls = 0;
+  const llm = fakeLlm({
+    complete: async () => {
+      calls += 1;
+      throw Object.assign(new Error('timed out'), { name: 'TimeoutError' });
+    },
+  });
+  const r = await diagnose({ llm });
+  assert.equal(r.ok, false);
+  assert.match(text(r), /LLM_TIMEOUT_MS/);
+  assert.match(text(r), /gemini-3\.5-flash-lite/);
+  assert.equal(calls, 1);
+});

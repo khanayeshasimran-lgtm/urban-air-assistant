@@ -64,6 +64,12 @@ export async function diagnose({ llm, now = Date.now }) {
   }
 
   lines.push(`FAILED: ${problems.at(-1) ?? 'the model reply could not be used'}`);
+  if (problems.some((m) => m.includes('TimeoutError'))) {
+    lines.push(
+      `The model did not answer within the time limit. Raise LLM_TIMEOUT_MS (for example 45000) in .env, or pick a faster model (Gemini: LLM_MODEL=gemini-3.5-flash-lite).`,
+    );
+    return { ok: false, lines };
+  }
   // Re-run the bare model call once to learn the real status, since the service hides it by design.
   try {
     await llm.complete({ system: 'Reply with one word.', user: 'ping', maxTokens: 200 });

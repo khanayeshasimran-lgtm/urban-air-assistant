@@ -5,7 +5,7 @@ import { z } from 'zod';
 // generic LLM_API_KEY / XAI_API_KEY is used. LLM_PROVIDER overrides detection.
 //
 // Model names change often. If a default is retired, `npm run check:ai` says so and lists the models
-// your key can use; set LLM_MODEL to one of them.
+// your key can use; set LLM_MODEL to one of them. For the fastest replies on Gemini try gemini-3.5-flash-lite.
 export const PROVIDERS = Object.freeze({
   gemini: {
     label: 'Gemini',
@@ -49,7 +49,7 @@ const schema = z.object({
   XAI_MODEL: optionalText, // legacy name, only honoured for the xAI provider
   XAI_BASE_URL: httpsUrl, // legacy name, only honoured for the xAI provider
   GEOCODER_USER_AGENT: z.string().trim().min(5).max(200).default('urban-air-assistant/1.0 (self-hosted)'),
-  LLM_TIMEOUT_MS: z.coerce.number().int().min(1000).max(60000).default(20000),
+  LLM_TIMEOUT_MS: z.coerce.number().int().min(1000).max(60000).default(30000),
   TRUST_PROXY: z.coerce.number().int().min(0).max(5).default(0),
 });
 
@@ -63,9 +63,13 @@ export function pickProvider(key, explicit, source = 'LLM_API_KEY') {
   return 'xai';
 }
 
-/** Reasoning models spend output tokens on thinking first; keep that short so the JSON plan is not cut off. */
+/**
+ * Reasoning models think before they answer, which costs time and output tokens. Ask for light thinking so
+ * plans arrive in seconds and the JSON is not cut off. Only sent to models documented to accept it.
+ */
 function extraBodyFor(provider, model) {
-  return provider === 'groq' && /gpt-oss/i.test(model) ? { reasoning_effort: 'low' } : {};
+  const thinks = (provider === 'groq' && /gpt-oss/i.test(model)) || (provider === 'gemini' && /^gemini-3/i.test(model));
+  return thinks ? { reasoning_effort: 'low' } : {};
 }
 
 export function loadConfig(env = process.env) {
