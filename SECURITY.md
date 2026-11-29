@@ -10,6 +10,6 @@ See "Security design" in the README. Notable guarantees: no secrets in the clien
 
 ## Operating guidance
 
-- Never commit `.env`. Rotate `ANTHROPIC_API_KEY` immediately if exposed.
+- Never commit `.env`. Rotate `XAI_API_KEY` immediately if exposed.
 - Run behind HTTPS and set `NODE_ENV=production` and `TRUST_PROXY=1` when behind a single proxy.
 - Run `npm run audit` regularly and keep Dependabot updates merged.

@@ -4,9 +4,9 @@ import { createApp } from './app.js';
 
 const config = loadConfig();
 const log = (msg) => console.error(`[${new Date().toISOString()}] ${msg}`); // never log request bodies or PII
-const llm = createLlm({ apiKey: config.apiKey, model: config.model, timeoutMs: config.llmTimeoutMs });
+const llm = createLlm({ apiKey: config.apiKey, model: config.model, timeoutMs: config.llmTimeoutMs, baseUrl: config.baseUrl });
 
-if (!llm) log('ANTHROPIC_API_KEY not set: running with built-in guidance only.');
+if (!llm) log('XAI_API_KEY not set: running with built-in guidance only.');
 
 const app = createApp({ llm, isProd: config.isProd, trustProxy: config.trustProxy, log });
 const server = app.listen(config.port, config.host, () => {

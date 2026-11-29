@@ -5,7 +5,9 @@
   "type": "module",
   "private": true,
   "license": "MIT",
-  "engines": { "node": ">=20.11" },
+  "engines": {
+    "node": ">=20.11"
+  },
   "scripts": {
     "start": "node src/server.js",
     "dev": "node --watch --env-file-if-exists=.env src/server.js",
@@ -16,7 +18,6 @@
     "check": "npm run lint && npm test && npm run audit"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "^0.60.0",
     "express": "^5.1.0",
     "express-rate-limit": "^8.0.0",
     "helmet": "^8.1.0",

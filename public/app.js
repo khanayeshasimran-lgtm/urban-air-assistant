@@ -124,7 +124,7 @@ async function writePlan() {
   try {
     const { source, narrative: n } = await post('/api/plan', readProfile());
     box.replaceChildren(el('p', n.summary));
-    box.append(el('p', source === 'ai' ? 'Written by Claude for this household.' : 'Built-in guidance (the AI assistant is offline).', 'badge'));
+    box.append(el('p', source === 'ai' ? 'Written by Grok for this household.' : 'Built-in guidance (the AI assistant is offline).', 'badge'));
     section(box, 'Your day', n.daily, (li, i) => {
       li.append(el('strong', `${i.when}: `), document.createTextNode(`${i.action} `), el('span', i.impact, 'help'));
     });

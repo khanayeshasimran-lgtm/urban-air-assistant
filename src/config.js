@@ -4,8 +4,14 @@ const schema = z.object({
   NODE_ENV: z.string().default('development'),
   PORT: z.coerce.number().int().min(0).max(65535).default(3000),
   HOST: z.string().default('127.0.0.1'),
-  ANTHROPIC_API_KEY: z.string().trim().optional(),
-  ANTHROPIC_MODEL: z.string().default('claude-sonnet-5-5'),
+  XAI_API_KEY: z.string().trim().optional(),
+  XAI_MODEL: z.string().trim().min(1).default('grok-4-fast-non-reasoning'),
+  XAI_BASE_URL: z
+    .string()
+    .trim()
+    .url()
+    .refine((u) => u.startsWith('https://'), 'must use https')
+    .default('https://api.x.ai/v1'),
   LLM_TIMEOUT_MS: z.coerce.number().int().min(1000).max(60000).default(20000),
   TRUST_PROXY: z.coerce.number().int().min(0).max(5).default(0),
 });
@@ -21,8 +27,9 @@ export function loadConfig(env = process.env) {
     isProd: c.NODE_ENV === 'production',
     port: c.PORT,
     host: c.HOST,
-    apiKey: c.ANTHROPIC_API_KEY || undefined,
-    model: c.ANTHROPIC_MODEL,
+    apiKey: c.XAI_API_KEY || undefined,
+    model: c.XAI_MODEL,
+    baseUrl: c.XAI_BASE_URL,
     llmTimeoutMs: c.LLM_TIMEOUT_MS,
     trustProxy: c.TRUST_PROXY,
   };

@@ -8,7 +8,7 @@ Built for PromptWars Challenge 06. Zero setup needed to try it: without an API k
 
 ```bash
 npm install
-cp .env.example .env        # optional: add ANTHROPIC_API_KEY for AI-written plans
+cp .env.example .env        # optional: add XAI_API_KEY for AI-written plans
 npm run dev                 # http://127.0.0.1:3000
 npm run check               # lint + tests + dependency audit
 ```
@@ -19,13 +19,13 @@ Docker: `docker build -t clear-day . && docker run -p 3000:3000 --env-file .env 
 
 1. The browser sends a validated household profile (AQI, commute, home setup, who lives there).
 2. A pure **exposure model** (`src/shared/exposure.js`) converts AQI to PM2.5, estimates the household's daily dose, and ranks each change by the % of exposure it removes. The same file runs in the browser for instant feedback and on the server to ground the AI.
-3. The server asks Claude for a tailored plan using those computed numbers. The reply is parsed and **re-validated against a strict schema**. If the key is missing, the call fails or the output is invalid, a deterministic fallback plan is returned, so the product always works.
+3. The server asks Grok (xAI) for a tailored plan using those computed numbers. The reply is parsed and **re-validated against a strict schema**. If the key is missing, the call fails or the output is invalid, a deterministic fallback plan is returned, so the product always works.
 
 ```
 browser ── POST /api/plan|ask ──▶ Express ──▶ zod validation ──▶ exposure model
                                                    │                   │
                                                    ▼                   ▼
-                                         prompt (data-fenced) ──▶ Claude ──▶ schema check ──▶ JSON
+                                         prompt (data-fenced) ──▶ Grok ──▶ schema check ──▶ JSON
                                                                       └─ on any failure ──▶ fallback plan
 ```
 
@@ -33,9 +33,9 @@ browser ── POST /api/plan|ask ──▶ Express ──▶ zod validation ─
 
 | Criterion | What was done |
 |---|---|
-| **Code quality** | ES modules, small single-purpose files, dependency injection (`createApp({ llm })`), pure shared model, ESLint with `eqeqeq`, `no-eval`, `prefer-const`; 5 runtime dependencies. |
+| **Code quality** | ES modules, small single-purpose files, dependency injection (`createApp({ llm })`), pure shared model, ESLint with `eqeqeq`, `no-eval`, `prefer-const`; 4 runtime dependencies. |
 | **Security** | See below. |
-| **Efficiency** | No build step and no client framework. Live results computed locally (no network round trip). AI called only on click. Body limit 10 kB, model output capped at 1,500 tokens, one retry and a hard timeout. Static assets cached in production. |
+| **Efficiency** | No build step and no client framework. Live results computed locally (no network round trip). AI called only on click. Body limit 10 kB, model output capped at 1,500 tokens, one retry on 429/5xx and a hard timeout. Static assets cached in production. |
 | **Testing** | 41 tests on Node's built-in runner: model maths, schema attacks, API behaviour, headers, injection, rate limits, fallback paths. `npm run coverage` for coverage. CI on Node 20 and 22. |
 | **Accessibility** | Semantic landmarks, skip link, real labels, `output` elements for sliders, live regions, 44 px targets, visible focus, status never conveyed by colour alone, light and dark themes, reduced motion and forced-colors support. |
 | **Problem alignment** | Location and lifestyle tailoring, daily routines, indoor hacks, sustainable swaps, community actions, and a quantified "direct impact" per choice. |
@@ -63,8 +63,9 @@ Report vulnerabilities as described in [SECURITY.md](SECURITY.md).
 
 | Variable | Default | Purpose |
 |---|---|---|
-| `ANTHROPIC_API_KEY` | none | Enables AI plans and Q&A |
-| `ANTHROPIC_MODEL` | `claude-sonnet-5-5` | Model used |
+| `XAI_API_KEY` | none | Enables AI plans and Q&A |
+| `XAI_MODEL` | `grok-4-fast-non-reasoning` | Grok model used (check console.x.ai for current names) |
+| `XAI_BASE_URL` | `https://api.x.ai/v1` | API endpoint (must be https) |
 | `LLM_TIMEOUT_MS` | `20000` | Model call timeout |
 | `HOST` / `PORT` | `127.0.0.1` / `3000` | Bind address |
 | `TRUST_PROXY` | `0` | Set to `1` behind one reverse proxy |
