@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="description" content="Plan a cleaner-air day for your family during severe winter smog, with the effect of each choice explained.">
+<title>Clear Day: your household smog plan</title>
+<link rel="stylesheet" href="/styles.css">
+<script type="module" src="/app.js"></script>
+</head>
+<body>
+<a class="skip" href="#results">Skip to results</a>
+<div class="haze" id="haze" aria-hidden="true"></div>
+<header class="wrap">
+  <h1>See what today’s smog does to your family, then shrink it.</h1>
+  <p class="lede">Tell us about your day and home. You’ll get ranked changes, each with its estimated effect on what you breathe, and a plan written for your household.</p>
+</header>
+
+<main class="wrap layout">
+  <form id="profile" class="panel" aria-labelledby="form-title" novalidate>
+    <h2 id="form-title">Your household</h2>
+
+    <div class="field">
+      <div class="row"><label for="aqi">Today’s AQI (US scale)</label><output id="aqi-out" for="aqi">250</output></div>
+      <input type="range" id="aqi" name="aqi" min="0" max="500" step="1" value="250" aria-describedby="aqi-help">
+      <div class="scale" aria-hidden="true"></div>
+      <p class="help" id="aqi-help">Read it from your city’s AQI app or the CPCB or SAFAR site.</p>
+    </div>
+
+    <div class="field">
+      <label for="city">City or neighbourhood</label>
+      <input type="text" id="city" name="city" maxlength="60" autocomplete="off" placeholder="For example Delhi, Lahore, Kathmandu">
+    </div>
+
+    <fieldset class="field">
+      <legend>Who lives with you</legend>
+      <label class="check"><input type="checkbox" id="kids"> Children under 12</label>
+      <label class="check"><input type="checkbox" id="elderly"> Adults over 65</label>
+      <label class="check"><input type="checkbox" id="respiratory"> Asthma, heart or lung condition</label>
+      <label class="check"><input type="checkbox" id="pregnant"> Pregnancy</label>
+    </fieldset>
+
+    <div class="field">
+      <label for="commute">Main way you get around</label>
+      <select id="commute">
+        <option value="two_wheeler">Two-wheeler</option>
+        <option value="walk">Walking</option>
+        <option value="bus">Bus or auto</option>
+        <option value="car">Car</option>
+        <option value="metro">Metro or train</option>
+      </select>
+    </div>
+
+    <div class="field">
+      <div class="row"><label for="outdoorHours">Hours outside per day</label><output id="hours-out" for="outdoorHours">3</output></div>
+      <input type="range" id="outdoorHours" min="0" max="12" step="0.5" value="3">
+    </div>
+
+    <div class="field">
+      <label for="peakHours">When you’re usually outside</label>
+      <select id="peakHours">
+        <option value="true">Early morning or evening</option>
+        <option value="false">Midday or afternoon</option>
+      </select>
+    </div>
+
+    <div class="field">
+      <label for="mask">Mask outdoors</label>
+      <select id="mask">
+        <option value="none">None</option>
+        <option value="cloth">Cloth or surgical</option>
+        <option value="n95">N95 or KN95, snug fit</option>
+      </select>
+    </div>
+
+    <div class="field">
+      <label for="windows">Windows at home</label>
+      <select id="windows"><option value="open">Often open</option><option value="closed">Mostly closed</option></select>
+    </div>
+
+    <div class="field">
+      <label for="purifier">Air purifier</label>
+      <select id="purifier"><option value="false">None</option><option value="true">Yes, HEPA, in the main room</option></select>
+    </div>
+
+    <div class="field">
+      <label for="cooking">Cooking fuel</label>
+      <select id="cooking">
+        <option value="biomass">Wood, dung or coal</option>
+        <option value="lpg">LPG</option>
+        <option value="induction">Induction or electric</option>
+      </select>
+    </div>
+  </form>
+
+  <div id="results" tabindex="-1">
+    <section class="card" id="summary" aria-labelledby="summary-title"></section>
+    <section class="card" id="actions" aria-labelledby="actions-title"></section>
+
+    <section class="card" aria-labelledby="plan-title">
+      <h2 id="plan-title">A plan written for your household</h2>
+      <p class="help">Claude drafts a day-by-day routine, indoor air tricks, greener swaps and community ideas from your answers.</p>
+      <button type="button" id="plan-btn">Write my plan</button>
+      <div id="plan" class="plan" aria-live="polite"></div>
+    </section>
+
+    <section class="card" aria-labelledby="ask-title">
+      <h2 id="ask-title">Ask a question</h2>
+      <label for="question" class="visually-hidden">Your question</label>
+      <textarea id="question" rows="2" maxlength="300" placeholder="Can the kids go to school sports today?"></textarea>
+      <button type="button" id="ask-btn">Ask</button>
+      <p id="answer" class="answer" role="status"></p>
+    </section>
+  </div>
+</main>
+
+<footer class="wrap">
+  <p>Estimates come from a simple exposure model (outdoor air, time outside, indoor leakage, cooking smoke) and the rule of thumb that 22 µg/m³ of PM2.5 over a day is about one cigarette. They show direction and relative size, not a measurement. This is general guidance, not medical advice. For chest pain, wheezing or breathlessness, see a doctor. Nothing you enter is stored.</p>
+</footer>
+</body>
+</html>

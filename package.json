@@ -1,0 +1,30 @@
+{
+  "name": "urban-air-assistant",
+  "version": "1.0.0",
+  "description": "GenAI assistant that helps families cut their exposure to winter smog, with explained impact for every suggestion.",
+  "type": "module",
+  "private": true,
+  "license": "MIT",
+  "engines": { "node": ">=20.11" },
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch --env-file-if-exists=.env src/server.js",
+    "test": "node --test --test-reporter=spec",
+    "coverage": "node --test --experimental-test-coverage",
+    "lint": "eslint .",
+    "audit": "npm audit --audit-level=high",
+    "check": "npm run lint && npm test && npm run audit"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^0.60.0",
+    "express": "^5.1.0",
+    "express-rate-limit": "^8.0.0",
+    "helmet": "^8.1.0",
+    "zod": "^4.0.0"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.0.0",
+    "eslint": "^9.0.0",
+    "globals": "^16.0.0"
+  }
+}
