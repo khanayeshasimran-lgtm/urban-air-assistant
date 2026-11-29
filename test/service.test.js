@@ -32,6 +32,7 @@ test('parseJsonObject tolerates fences and chatter, and rejects non-JSON', () =>
 test('cleanAnswer strips markup and control characters and bounds length', () => {
   assert.equal(cleanAnswer('  Hello <b>there</b>\u0007 '), 'Hello there');
   assert.doesNotMatch(cleanAnswer('1 < 2 and 3 > 2'), /[<>]/);
+  assert.doesNotMatch(cleanAnswer('<<b>script>alert(1)<</b>/script>'), /[<>]/);
   assert.equal(cleanAnswer('x'.repeat(5000)).length, 1200);
   assert.throws(() => cleanAnswer('   '));
 });

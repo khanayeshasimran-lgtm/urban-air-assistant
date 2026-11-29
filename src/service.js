@@ -20,13 +20,19 @@ export function parseJsonObject(text) {
   return JSON.parse(text.slice(start, end + 1));
 }
 
+/** Removes tags until nothing changes, so nested input like "<<b>b>" cannot rebuild one. */
+function stripTags(text) {
+  let current = text;
+  let previous;
+  do {
+    previous = current;
+    current = current.replace(/<[^>]*>/g, '');
+  } while (current !== previous);
+  return current;
+}
+
 export function cleanAnswer(text) {
-  const out = String(text)
-    .replace(CONTROL_CHARS, '')
-    .replace(/<[^>]*>/g, '')
-    .replace(/[<>]/g, '')
-    .trim()
-    .slice(0, MAX_ANSWER_CHARS);
+  const out = stripTags(String(text).replace(CONTROL_CHARS, '')).replace(/[<>]/g, '').trim().slice(0, MAX_ANSWER_CHARS);
   if (!out) throw new Error('empty answer');
   return out;
 }

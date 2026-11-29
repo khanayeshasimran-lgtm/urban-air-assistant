@@ -108,7 +108,7 @@ test('plan uses the model when it returns valid JSON, and grounds it in computed
 test('invalid or hostile model output falls back safely', async () => {
   const j = await (await post(broken.url, '/api/plan', profile)).json();
   assert.equal(j.source, 'fallback');
-  assert.doesNotMatch(JSON.stringify(j), /<script>/);
+  assert.ok(!JSON.stringify(j).includes('<script'));
 });
 
 test('model errors fall back without leaking details', async () => {
