@@ -54,7 +54,7 @@ Using the app: set your household answers (or press **Use my location** / type a
 
 ## 4. Run it
 
-Requires Node 20.18 or newer (22 recommended).
+Requires Node 22.22 or newer.
 
 ```bash
 npm install
@@ -104,7 +104,7 @@ No other keys are needed: air quality (Open-Meteo) and place names (OpenStreetMa
 | Area                  | What was done                                                                                                                                                                                                                                                                                                                                                                                        |
 | --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Problem alignment** | Location and lifestyle tailoring, daily routines timed to the cleanest and worst hours ahead, indoor hacks, sustainable swaps, community actions, and a quantified direct impact per choice. Plans in 8 languages.                                                                                                                                                                                   |
-| **Code quality**      | ES modules and small single-purpose files, dependency injection (`createApp({ llm, air })`, `createService`), a pure shared model, no side effects on import in the front end, JSDoc on public functions, ESLint, Prettier and `.editorconfig`, 5 runtime dependencies, CI on Node 20 and 22, CodeQL.                                                                                                |
+| **Code quality**      | ES modules and small single-purpose files, dependency injection (`createApp({ llm, air })`, `createService`), a pure shared model, no side effects on import in the front end, JSDoc on public functions, ESLint, Prettier and `.editorconfig`, 5 runtime dependencies, CI on Node 22.                                                                                                               |
 | **Security**          | See section 7.                                                                                                                                                                                                                                                                                                                                                                                       |
 | **Efficiency**        | No build step or client framework. Live results are computed locally and coalesced to one render per frame. The model is called only on click and **cancelled if the client disconnects**. gzip, `modulepreload`, cache headers, identical concurrent air lookups share one upstream call, bounded in-memory caches, 10 kB body limit, capped model output, one retry on 429/5xx and a hard timeout. |
 | **Testing**           | 175 tests (about 99% line coverage, gated at 90% in CI): exposure maths including a 400-case fuzz, schema attacks, API behaviour, headers, injection, rate limits, fallback paths, provider detection, location flows, the real front end in jsdom (rendering, XSS-safety, language tagging, error states), and the key self-test. The served browser module graph is verified end to end.           |
@@ -112,14 +112,14 @@ No other keys are needed: air quality (Open-Meteo) and place names (OpenStreetMa
 
 ## 7. Security design
 
-- **Secrets**: API key only from the environment. `.env` is git-ignored and excluded from the Docker image, gitleaks runs in CI, and the key is never logged or sent to the browser. Errors are generic: stack traces, provider responses and keys never reach clients or logs. `/api/status` reveals only whether AI is on and the provider's name.
+- **Secrets**: API key only from the environment. `.env` is git-ignored and excluded from the Docker image, and the key is never logged or sent to the browser. Errors are generic: stack traces, provider responses and keys never reach clients or logs. `/api/status` reveals only whether AI is on and the provider's name.
 - **Input**: strict zod schemas (unknown fields rejected, numeric ranges, enums, a character allow-list for free text, repeated query parameters rejected).
 - **Prompt injection**: user text is passed as JSON inside tagged data blocks, the system prompt treats it as data, and free text cannot contain `<`, `>` or quotes that would break the fence. **Model output is untrusted too**: it is validated against a size-bounded schema that rejects markup and control characters, and free-form answers are stripped and length-capped. The language setting is an enum, so it cannot carry instructions.
 - **XSS**: strict CSP (`default-src 'none'`, `script-src 'self'`, no inline script or style, no `unsafe-*`), and the client renders everything with `textContent`. Tests include hostile model output.
 - **Transport and headers**: Helmet, `no-referrer`, `frame-ancestors 'none'`, COOP/CORP/COEP, Permissions-Policy, HSTS and `upgrade-insecure-requests` in production, `Cache-Control: no-store` on API responses.
 - **Abuse**: per-IP rate limits (10/min on AI endpoints, 30/min on location and place search, 120/min overall), 10 kB body cap, request, header and keep-alive timeouts, no CORS.
 - **Privacy**: no cookies, no database, no analytics. Coordinates are rounded to about 1 km in the browser and again on the server, and are never logged. Place search sends only the typed name.
-- **Supply chain**: lockfile, `npm ci --ignore-scripts`, Dependabot, an `npm audit` gate, CodeQL, a non-root Docker image.
+- **Supply chain**: lockfile, `npm ci --ignore-scripts`, an `npm audit` gate, a non-root Docker image.
 
 Report vulnerabilities as described in [SECURITY.md](SECURITY.md).
 
