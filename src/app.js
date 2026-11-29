@@ -1,9 +1,10 @@
 import express from 'express';
 import helmet from 'helmet';
+import compression from 'compression';
 import { rateLimit } from 'express-rate-limit';
 import { fileURLToPath } from 'node:url';
-import { profileSchema, askSchema } from './schema.js';
-import { createPlan, answerQuestion } from './service.js';
+import { profileSchema, askSchema, placeQuerySchema } from './schema.js';
+import { createService } from './service.js';
 import { coordsSchema } from './air.js';
 
 const publicDir = fileURLToPath(new URL('../public/', import.meta.url));
@@ -21,8 +22,26 @@ const limiter = (limit) =>
 const invalid = (res, error) =>
   res.status(400).json({ error: 'Invalid input', details: error.issues.map((i) => `${i.path.join('.') || 'body'}: ${i.message}`) });
 
-export function createApp({ llm = null, air = null, isProd = false, trustProxy = 0, limits = {}, log = () => {} } = {}) {
+// Aborts upstream work (the model call) as soon as the client goes away, so abandoned requests cost nothing.
+function disconnectSignal(res) {
+  const ctrl = new AbortController();
+  res.on('close', () => {
+    if (!res.writableFinished) ctrl.abort();
+  });
+  return ctrl.signal;
+}
+
+export function createApp({
+  llm = null,
+  air = null,
+  places = air?.searchPlaces ?? null,
+  isProd = false,
+  trustProxy = 0,
+  limits = {},
+  log = () => {},
+} = {}) {
   const app = express();
+  const { createPlan, answerQuestion } = createService({ llm, log });
   app.disable('x-powered-by');
   app.set('trust proxy', trustProxy);
 
@@ -54,9 +73,16 @@ export function createApp({ llm = null, air = null, isProd = false, trustProxy =
     res.setHeader('Permissions-Policy', 'geolocation=(self), camera=(), microphone=(), payment=()');
     next();
   });
+  app.use(compression());
   app.use(limiter(limits.general ?? 120));
 
   app.get('/healthz', (_req, res) => res.json({ status: 'ok' }));
+
+  // Lets the page say honestly whether an AI model is connected. Reveals nothing beyond the provider's name.
+  app.get('/api/status', (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ ai: Boolean(llm), provider: llm?.label ?? null });
+  });
 
   // Location lookup: coordinates are validated, rounded, never logged and never stored.
   app.get('/api/air', limiter(limits.air ?? 30), async (req, res) => {
@@ -72,6 +98,20 @@ export function createApp({ llm = null, air = null, isProd = false, trustProxy =
     }
   });
 
+  // Place search (for people who cannot or would rather not share GPS). Only the typed name leaves the server.
+  app.get('/api/places', limiter(limits.places ?? 30), async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    if (!places) return res.status(503).json({ error: 'Place search is not enabled' });
+    const parsed = placeQuerySchema.safeParse(req.query);
+    if (!parsed.success) return invalid(res, parsed.error);
+    try {
+      res.json(await places(parsed.data));
+    } catch (err) {
+      log(`places: search failed (${err?.name ?? 'error'})`);
+      res.status(502).json({ error: 'Place search is unavailable right now. Enter today\u2019s AQI yourself.' });
+    }
+  });
+
   const api = express.Router();
   api.use(limiter(limits.api ?? 10));
   api.use(express.json({ limit: '10kb', strict: true }));
@@ -83,13 +123,13 @@ export function createApp({ llm = null, air = null, isProd = false, trustProxy =
   api.post('/plan', async (req, res) => {
     const parsed = profileSchema.safeParse(req.body ?? {});
     if (!parsed.success) return invalid(res, parsed.error);
-    res.json(await createPlan({ profile: parsed.data, llm, log }));
+    res.json(await createPlan({ profile: parsed.data, signal: disconnectSignal(res) }));
   });
 
   api.post('/ask', async (req, res) => {
     const parsed = askSchema.safeParse(req.body ?? {});
     if (!parsed.success) return invalid(res, parsed.error);
-    res.json(await answerQuestion({ ...parsed.data, llm, log }));
+    res.json(await answerQuestion({ ...parsed.data, signal: disconnectSignal(res) }));
   });
 
   api.use((_req, res) => res.status(404).json({ error: 'Not found' }));

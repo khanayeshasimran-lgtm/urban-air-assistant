@@ -3,7 +3,10 @@ import assert from 'node:assert/strict';
 import { findWindows, formatHour } from '../src/shared/forecast.js';
 
 // Typical winter day: thick smog at dawn and evening, cleaner mid-afternoon.
-const day = Array.from({ length: 24 }, (_, hour) => ({ hour, aqi: [330, 320, 310, 300, 300, 310, 340, 360, 330, 280, 240, 210, 190, 170, 160, 170, 200, 260, 320, 350, 340, 330, 330, 330][hour] }));
+const day = Array.from({ length: 24 }, (_, hour) => ({
+  hour,
+  aqi: [330, 320, 310, 300, 300, 310, 340, 360, 330, 280, 240, 210, 190, 170, 160, 170, 200, 260, 320, 350, 340, 330, 330, 330][hour],
+}));
 
 test('finds the cleanest and worst two-hour windows of the waking day', () => {
   const w = findWindows(day);

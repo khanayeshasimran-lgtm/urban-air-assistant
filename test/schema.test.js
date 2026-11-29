@@ -2,7 +2,17 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { profileSchema, askSchema, narrativeSchema } from '../src/schema.js';
 
-const ok = { city: 'Delhi', aqi: 250, outdoorHours: 3, commute: 'metro', peakHours: true, mask: 'n95', windows: 'closed', purifier: false, cooking: 'lpg' };
+const ok = {
+  city: 'Delhi',
+  aqi: 250,
+  outdoorHours: 3,
+  commute: 'metro',
+  peakHours: true,
+  mask: 'n95',
+  windows: 'closed',
+  purifier: false,
+  cooking: 'lpg',
+};
 
 test('accepts a valid profile and applies defaults', () => {
   const p = profileSchema.parse(ok);

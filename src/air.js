@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { findWindows } from './shared/forecast.js';
-import { PLACE } from './schema.js';
+import { PLACE, placeQuerySchema } from './schema.js';
 
 // Server-side proxy to Open-Meteo (air quality, CAMS model) and OpenStreetMap Nominatim (place name).
 // Keeping this on the server means the browser never talks to third parties, the CSP stays
@@ -8,6 +8,7 @@ import { PLACE } from './schema.js';
 
 const AIR_URL = 'https://air-quality-api.open-meteo.com/v1/air-quality';
 const GEO_URL = 'https://nominatim.openstreetmap.org/reverse';
+const SEARCH_URL = 'https://geocoding-api.open-meteo.com/v1/search';
 
 export class AirError extends Error {
   constructor(message) {
@@ -17,8 +18,13 @@ export class AirError extends Error {
 }
 
 const numberString = (min, max) =>
-  z.string().regex(/^-?\d{1,3}(\.\d{1,8})?$/).transform(Number).pipe(z.number().min(min).max(max));
+  z
+    .string()
+    .regex(/^-?\d{1,3}(\.\d{1,8})?$/)
+    .transform(Number)
+    .pipe(z.number().min(min).max(max));
 
+export { placeQuerySchema };
 export const coordsSchema = z.strictObject({ lat: numberString(-90, 90), lon: numberString(-180, 180) });
 
 const upstreamSchema = z.object({
@@ -26,12 +32,36 @@ const upstreamSchema = z.object({
   hourly: z.object({ time: z.array(z.string()), us_aqi: z.array(z.number().nullable()) }),
 });
 
+const SEARCH_TTL_MS = 60 * 60_000;
+const searchSchema = z.object({
+  results: z
+    .array(
+      z.object({
+        name: z.string(),
+        admin1: z.string().optional(),
+        country: z.string().optional(),
+        latitude: z.number().min(-90).max(90),
+        longitude: z.number().min(-180).max(180),
+      }),
+    )
+    .optional(),
+});
+
 const round2 = (n) => Math.round(n * 100) / 100;
 const clampAqi = (n) => Math.min(500, Math.max(0, Math.round(n)));
 const str = (v) => (typeof v === 'string' ? v : '');
 
-export function createAirService({ fetchImpl = fetch, userAgent = 'urban-air-assistant/1.0', timeoutMs = 6000, ttlMs = 10 * 60_000, maxEntries = 500, now = Date.now } = {}) {
+export function createAirService({
+  fetchImpl = fetch,
+  userAgent = 'urban-air-assistant/1.0',
+  timeoutMs = 6000,
+  ttlMs = 10 * 60_000,
+  maxEntries = 500,
+  now = Date.now,
+} = {}) {
   const cache = new Map();
+  const searches = new Map();
+  const inflight = new Map(); // identical concurrent lookups share one upstream call
 
   async function getJson(url, headers = {}) {
     const res = await fetchImpl(url, { headers: { Accept: 'application/json', ...headers }, signal: AbortSignal.timeout(timeoutMs) });
@@ -45,7 +75,7 @@ export function createAirService({ fetchImpl = fetch, userAgent = 'urban-air-ass
     url.searchParams.set('longitude', String(lon));
     url.searchParams.set('current', 'us_aqi,pm2_5');
     url.searchParams.set('hourly', 'us_aqi');
-    url.searchParams.set('forecast_days', '1');
+    url.searchParams.set('forecast_days', '2'); // tomorrow is the fallback when little of today is left
     url.searchParams.set('timezone', 'auto');
     let json;
     try {
@@ -77,32 +107,90 @@ export function createAirService({ fetchImpl = fetch, userAgent = 'urban-air-ass
     }
   }
 
-  return async function getAir({ lat, lon }) {
+  /** Forward geocoding for people who cannot or would rather not share their GPS position. */
+  async function searchPlaces({ q }) {
+    const key = q.toLowerCase();
+    const hit = searches.get(key);
+    if (hit && now() - hit.at < SEARCH_TTL_MS) return hit.data;
+    const url = new URL(SEARCH_URL);
+    url.searchParams.set('name', q);
+    url.searchParams.set('count', '5');
+    url.searchParams.set('language', 'en');
+    url.searchParams.set('format', 'json');
+    let json;
+    try {
+      json = await getJson(url);
+    } catch (err) {
+      throw err instanceof AirError ? err : new AirError('Place search unreachable');
+    }
+    const parsed = searchSchema.safeParse(json);
+    if (!parsed.success) throw new AirError('Unexpected place search response');
+    const results = [];
+    for (const r of parsed.data.results ?? []) {
+      let label = [r.name, r.admin1, r.country].filter(Boolean).join(', ');
+      if (label.length > 60) label = [r.name, r.admin1].filter(Boolean).join(', ');
+      label = label.slice(0, 60).trim();
+      if (!PLACE.test(label) || label === '') continue; // drop anything that would not pass our own input rules
+      if (results.some((x) => x.label === label)) continue;
+      results.push({ label, lat: round2(r.latitude), lon: round2(r.longitude) });
+    }
+    const data = { results };
+    searches.set(key, { at: now(), data });
+    if (searches.size > maxEntries) searches.delete(searches.keys().next().value);
+    return data;
+  }
+
+  async function getAir({ lat, lon }) {
     const la = round2(lat);
     const lo = round2(lon);
     const key = `${la},${lo}`;
     const hit = cache.get(key);
     if (hit && now() - hit.at < ttlMs) return hit.data;
+    if (inflight.has(key)) return inflight.get(key);
+    const pending = load(la, lo, key).finally(() => inflight.delete(key));
+    inflight.set(key, pending);
+    return pending;
+  }
 
+  async function load(la, lo, key) {
     const [air, place] = await Promise.all([fetchAir(la, lo), lookupPlace(la, lo)]);
-    const hourly = [];
+
+    // Hours are in the location's own timezone (timezone=auto), so "now" is the upstream's own clock.
+    const valid = /^(\d{4}-\d{2}-\d{2})T(\d{2}):\d{2}$/.exec(air.current.time ?? '');
+    const today = valid?.[1] ?? (air.hourly.time[0] ?? '').slice(0, 10);
+    const nowHour = valid ? Number(valid[2]) : null;
+    const byDay = { today: [], later: [] };
     air.hourly.time.forEach((t, i) => {
-      const m = /T(\d{2}):/.exec(t);
+      const m = /^(\d{4}-\d{2}-\d{2})T(\d{2}):/.exec(t);
       const v = air.hourly.us_aqi[i];
-      if (m && typeof v === 'number') hourly.push({ hour: Number(m[1]), aqi: clampAqi(v) });
+      if (!m || typeof v !== 'number') return;
+      (m[1] === today ? byDay.today : byDay.later).push({ hour: Number(m[2]), aqi: clampAqi(v), date: m[1] });
     });
-    const updated = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(air.current.time ?? '') ? air.current.time : '';
+    const hourly = byDay.today.map(({ hour, aqi }) => ({ hour, aqi }));
+
+    // Prefer the cleanest and worst windows still ahead of the person. Once the waking day is nearly
+    // over, give tomorrow's instead of recommending hours that have already passed.
+    let airWindow = findWindows(hourly, 2, nowHour ?? 0);
+    if (airWindow) airWindow = { ...airWindow, day: 'today' };
+    else {
+      const tomorrow = byDay.later.filter((h) => h.date === byDay.later[0]?.date).map(({ hour, aqi }) => ({ hour, aqi }));
+      const next = findWindows(tomorrow);
+      if (next) airWindow = { ...next, day: 'tomorrow' };
+    }
     const data = {
       place,
       aqi: clampAqi(air.current.us_aqi),
       pm25: typeof air.current.pm2_5 === 'number' ? Math.round(air.current.pm2_5 * 10) / 10 : null,
       hourly,
-      airWindow: findWindows(hourly),
-      updated,
+      airWindow,
+      updated: valid ? air.current.time : '',
       source: 'Open-Meteo (CAMS model)',
     };
     cache.set(key, { at: now(), data });
     if (cache.size > maxEntries) cache.delete(cache.keys().next().value);
     return data;
-  };
+  }
+
+  getAir.searchPlaces = searchPlaces;
+  return getAir;
 }
