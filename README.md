@@ -47,7 +47,7 @@ public/           No-build front end: ES modules, textContent only
   page.js         Page logic (nothing runs on import)     render.js  Pure rendering
   api.js          Calls to this app's API                 location.js  Geolocation + place search
 scripts/          check-ai.js (key and model self-test)
-test/, testkit/   175 tests on node:test; jsdom + axe-core helpers
+test/, testkit/   178 tests on node:test; jsdom + axe-core helpers
 ```
 
 Using the app: set your household answers (or press **Use my location** / type a city and **Find**), read the ranked changes, press **Write my plan** for a day-by-day routine, indoor hacks, greener swaps and community actions, or **Ask a question** (for example "Can the kids go to school sports today?"). **Print or save as PDF** produces a clean printable plan.
@@ -67,7 +67,7 @@ npm run dev              # http://127.0.0.1:3000
 | ---------------------- | ------------------------------------------------------------------------ |
 | `npm start`            | Run the server                                                           |
 | `npm run check:ai`     | Self-test: sends a real plan request, validates it, explains any failure |
-| `npm test`             | All 175 tests                                                            |
+| `npm test`             | All 178 tests                                                            |
 | `npm run coverage`     | Tests plus a 90% line-coverage gate (currently about 99%)                |
 | `npm run lint`         | ESLint                                                                   |
 | `npm run format:check` | Prettier (`npm run format` fixes)                                        |
@@ -107,7 +107,7 @@ No other keys are needed: air quality (Open-Meteo) and place names (OpenStreetMa
 | **Code quality**      | ES modules and small single-purpose files, dependency injection (`createApp({ llm, air })`, `createService`), a pure shared model, no side effects on import in the front end, JSDoc on public functions, ESLint, Prettier and `.editorconfig`, 5 runtime dependencies, CI on Node 22.                                                                                                               |
 | **Security**          | See section 7.                                                                                                                                                                                                                                                                                                                                                                                       |
 | **Efficiency**        | No build step or client framework. Live results are computed locally and coalesced to one render per frame. The model is called only on click and **cancelled if the client disconnects**. gzip, `modulepreload`, cache headers, identical concurrent air lookups share one upstream call, bounded in-memory caches, 10 kB body limit, capped model output, one retry on 429/5xx and a hard timeout. |
-| **Testing**           | 175 tests (about 99% line coverage, gated at 90% in CI): exposure maths including a 400-case fuzz, schema attacks, API behaviour, headers, injection, rate limits, fallback paths, provider detection, location flows, the real front end in jsdom (rendering, XSS-safety, language tagging, error states), and the key self-test. The served browser module graph is verified end to end.           |
+| **Testing**           | 178 tests (about 99% line coverage, gated at 90% in CI): exposure maths including a 400-case fuzz, schema attacks, API behaviour, headers, injection, rate limits, fallback paths, provider detection, location flows, the real front end in jsdom (rendering, XSS-safety, language tagging, error states), and the key self-test. The served browser module graph is verified end to end.           |
 | **Accessibility**     | See section 8.                                                                                                                                                                                                                                                                                                                                                                                       |
 
 ## 7. Security design
