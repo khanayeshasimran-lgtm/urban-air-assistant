@@ -121,6 +121,8 @@ for (const [name, t] of [
     assert.ok(ratio(t.bar, t.line) >= 3, `bar vs track ${ratio(t.bar, t.line).toFixed(2)}`);
     assert.ok(ratio(t.accent, t.line) >= 3, `accent bar vs track ${ratio(t.accent, t.line).toFixed(2)}`);
     assert.ok(ratio(t.muted, t.surface) >= 3, 'input borders use --muted');
+    assert.ok(ratio(t.ember, t.line) >= 3, `ember bar vs track ${ratio(t.ember, t.line).toFixed(2)}`);
+    assert.ok(ratio(t.ember, t.surface) >= 3, `ember outline vs card ${ratio(t.ember, t.surface).toFixed(2)}`);
   });
 }
 

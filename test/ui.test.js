@@ -222,3 +222,57 @@ test('the status call never throws: a network failure just means "unknown"', asy
   });
   assert.equal(await getStatus(), null);
 });
+
+test('the exposure is drawn as cigarettes, the last one partly smoked, and hidden from screen readers', async () => {
+  const { $, type, document } = await openApp();
+  type('aqi', '150');
+  await settle();
+  const row = $('summary-body').querySelector('.cigs');
+  assert.equal(row.getAttribute('aria-hidden'), 'true');
+  const ambient = Number($('summary-body').querySelector('.big').textContent.replace(' cigarettes', ''));
+  const burns = [...row.querySelectorAll('.burn')].map((n) => Number.parseInt(n.style.width, 10));
+  assert.equal(burns.length, Math.ceil(ambient));
+  assert.equal(burns[0], 100);
+  const fraction = ambient - Math.floor(ambient);
+  if (fraction > 0) assert.ok(Math.abs(burns.at(-1) - fraction * 100) <= 5, 'last cigarette is partly smoked (headline is rounded to 0.1)');
+  type('aqi', '500');
+  await settle();
+  assert.equal(document.querySelectorAll('#summary-body .cig').length, 12, 'capped so the row stays readable');
+  assert.equal($('summary-body').querySelector('.more').textContent, '+');
+});
+
+test('each change shows an impact meter, with the biggest change filling it', async () => {
+  const { document } = await openApp();
+  const widths = [...document.querySelectorAll('#actions-body .meter > span')].map((n) => Number.parseFloat(n.style.width));
+  assert.ok(widths.length >= 3);
+  assert.equal(Math.round(widths[0]), 100);
+  assert.deepEqual(
+    widths,
+    [...widths].sort((a, b) => b - a),
+  );
+  for (const m of document.querySelectorAll('#actions-body .meter')) assert.equal(m.getAttribute('aria-hidden'), 'true');
+});
+
+test('the day plan is a timeline whose time labels are separate elements', async () => {
+  const { $ } = await openApp({ '/api/plan': { body: { source: 'ai', provider: 'Gemini', narrative: sampleNarrative() } } });
+  $('plan-btn').click();
+  await settle();
+  const day = $('plan').querySelector('ul.day');
+  assert.ok(day);
+  assert.ok(day.querySelectorAll('li > strong.when').length >= 3);
+});
+
+test('the phone readout mirrors the live numbers and is hidden from assistive technology', async () => {
+  const { $, type } = await openApp();
+  assert.equal($('live').getAttribute('aria-hidden'), 'true');
+  type('aqi', '30');
+  await settle();
+  assert.equal($('live-cat').textContent, 'Good');
+  assert.match($('live-cig').textContent, /^\d+\.\d cigarettes a day for you$/);
+});
+
+test('the form is organised into named groups, each with a legend', async () => {
+  const { document } = await openApp();
+  const legends = [...document.querySelectorAll('#profile fieldset.group > legend')].map((l) => l.textContent);
+  assert.deepEqual(legends, ['Air today', 'Who lives with you', 'Your day', 'Your home', 'Language']);
+});

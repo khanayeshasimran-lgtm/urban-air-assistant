@@ -36,6 +36,8 @@ function update() {
   $('aqi-out').textContent = label; // category in words, so colour is never the only signal
   $('aqi').setAttribute('aria-valuetext', label);
   $('hours-out').textContent = String(profile.outdoorHours);
+  $('live-cat').textContent = analysis.category.name; // phone-only readout that stays in view while the form is edited
+  $('live-cig').textContent = `${analysis.baseline.cigarettes.toFixed(1)} cigarettes a day for you`;
   $('outdoorHours').setAttribute('aria-valuetext', `${profile.outdoorHours} hours`);
   renderSummary($('summary-body'), profile, analysis);
   renderActions($('actions-body'), analysis);

@@ -51,6 +51,28 @@ function renderBars(ambient, a) {
   return bars;
 }
 
+const MAX_CIGARETTES_SHOWN = 12;
+
+/**
+ * The exposure drawn as cigarettes, the last one partly smoked. Decorative (aria-hidden): the number
+ * next to it carries the meaning for assistive technology.
+ */
+export function renderCigarettes(value) {
+  const row = el('div', undefined, 'cigs');
+  row.setAttribute('aria-hidden', 'true');
+  const count = Math.min(MAX_CIGARETTES_SHOWN, Math.max(1, Math.ceil(value)));
+  for (let i = 0; i < count; i++) {
+    const smoked = Math.min(1, Math.max(0, value - i));
+    const cig = el('span', undefined, 'cig');
+    const burn = el('span', undefined, 'burn');
+    burn.style.width = `${(smoked * 100).toFixed(0)}%`;
+    cig.append(burn);
+    row.append(cig);
+  }
+  if (value > MAX_CIGARETTES_SHOWN) row.append(el('span', '+', 'more'));
+  return row;
+}
+
 /** Today's category, the cigarette-equivalent headline and the three comparison bars. */
 export function renderSummary(root, profile, a) {
   root.replaceChildren();
@@ -58,7 +80,7 @@ export function renderSummary(root, profile, a) {
   const cat = el('span', a.category.name, 'cat');
   cat.style.borderColor = CAT_COLORS[catIndex];
   const ambientCig = a.baseline.ambient / PM_PER_CIGARETTE;
-  root.append(cat, el('p', `${ambientCig.toFixed(1)} cigarettes`, 'big'));
+  root.append(cat, el('p', `${ambientCig.toFixed(1)} cigarettes`, 'big'), renderCigarettes(ambientCig));
   root.append(
     el(
       'p',
@@ -84,20 +106,26 @@ export function renderSummary(root, profile, a) {
 export function renderActions(root, a) {
   root.replaceChildren();
   if (!a.actions.length) root.append(el('p', 'Nothing more to add from these answers.', 'help'));
+  const top = Math.max(...a.actions.map((x) => x.savingPct), 1); // the biggest change fills its meter
   for (const act of a.actions) {
     const d = el('div', undefined, 'act');
     const pct = Math.round(act.savingPct);
     const save = el('span', undefined, 'save');
     save.append(el('span', `−${pct}%`), el('span', `, reduces your exposure by about ${pct} percent`, 'visually-hidden'));
     save.firstChild.setAttribute('aria-hidden', 'true');
-    d.append(save, el('strong', act.title), el('p', act.why), el('p', `Also: ${act.bonus}`));
+    const meter = el('span', undefined, 'meter');
+    meter.setAttribute('aria-hidden', 'true');
+    const meterFill = el('span');
+    meterFill.style.width = `${Math.max(3, (act.savingPct / top) * 100)}%`;
+    meter.append(meterFill);
+    d.append(save, el('strong', act.title), el('p', act.why), el('p', `Also: ${act.bonus}`), meter);
     root.append(d);
   }
 }
 
-function section(parent, heading, items, render) {
+function section(parent, heading, items, render, className) {
   parent.append(el('h3', heading));
-  const ul = el('ul');
+  const ul = el('ul', undefined, className);
   for (const item of items) {
     const li = el('li');
     render(li, item);
@@ -130,9 +158,15 @@ export function renderPlan(box, { source, provider, narrative: n }, language = '
   const mark = (node) => setContentLanguage(node, textLanguage);
   box.replaceChildren(mark(el('p', n.summary)));
   box.append(el('p', sourceNote({ source, provider }, language), 'badge'));
-  section(box, 'Your day', n.daily, (li, i) => {
-    mark(li).append(el('strong', `${i.when}: `), document.createTextNode(`${i.action} `), el('span', i.impact, 'help'));
-  });
+  section(
+    box,
+    'Your day',
+    n.daily,
+    (li, i) => {
+      mark(li).append(el('strong', i.when, 'when'), document.createTextNode(` ${i.action} `), el('span', i.impact, 'help'));
+    },
+    'day',
+  );
   for (const [heading, items] of [
     ['Indoor air', n.indoor],
     ['Greener swaps', n.swaps],
